@@ -1,0 +1,6 @@
+
+streamlit
+pillow
+requests
+imageio-ffmpeg
+numpy
