@@ -1,5 +1,8 @@
 
 import streamlit as st
+import subprocess
+import tempfile
+import os
 
 st.set_page_config(
     page_title="ABZOL AI STUDIO",
@@ -8,9 +11,9 @@ st.set_page_config(
 )
 
 st.title("🎬 ABZOL AI STUDIO")
-st.caption("Your AI Animated Story Creator")
+st.caption("Create Animated Stories With AI")
 
-st.sidebar.title("⚙️ Settings")
+st.sidebar.title("⚙️ Video Settings")
 
 style = st.sidebar.selectbox(
     "Animation Style",
@@ -19,7 +22,8 @@ style = st.sidebar.selectbox(
 
 language = st.sidebar.selectbox(
     "Voice Language",
-    ["Hindi", "Bengali", "English"]
+    ["Hindi", "Bengali", "English",
+     "Brazilian Portuguese"]
 )
 
 duration = st.sidebar.selectbox(
@@ -28,37 +32,114 @@ duration = st.sidebar.selectbox(
      "10 Minutes", "30 Minutes", "1 Hour", "2 Hours"]
 )
 
-st.subheader("📝 Your Story Script")
+ratio = st.sidebar.selectbox(
+    "Video Format",
+    ["16:9 YouTube", "9:16 Shorts"]
+)
+
+st.header("📝 Your Story Script")
 
 script = st.text_area(
-    "Enter your story here",
+    "Enter your story",
     height=220,
-    placeholder="Write your complete story..."
+    placeholder="Write your complete story here..."
 )
 
-st.subheader("🎨 Video Settings")
+st.header("🎙️ AI Voice Generator")
 
-ratio = st.selectbox(
-    "Video Format",
-    ["16:9 YouTube Long Video", "9:16 YouTube Shorts"]
+gender = st.radio(
+    "Choose Voice",
+    ["Male", "Female"],
+    horizontal=True
 )
 
-voice = st.selectbox(
-    "Voice Type",
-    ["Male Voice", "Female Voice"]
-)
+voices = {
+    "Hindi": {
+        "Male": "hi-IN-MadhurNeural",
+        "Female": "hi-IN-SwaraNeural"
+    },
+    "Bengali": {
+        "Male": "bn-IN-BashkarNeural",
+        "Female": "bn-IN-TanishaaNeural"
+    },
+    "English": {
+        "Male": "en-US-GuyNeural",
+        "Female": "en-US-JennyNeural"
+    },
+    "Brazilian Portuguese": {
+        "Male": "pt-BR-AntonioNeural",
+        "Female": "pt-BR-FranciscaNeural"
+    }
+}
 
-if st.button("🚀 Generate AI Video"):
-    if script.strip():
-        st.info("Your project settings are ready!")
-        st.write("Animation:", style)
-        st.write("Language:", language)
-        st.write("Duration:", duration)
-        st.write("Format:", ratio)
-        st.write("Voice:", voice)
-        st.warning("AI generation engine will be connected in the next stages.")
+st.write("Selected Language:", language)
+st.write("Selected Voice:", gender)
+
+if st.button("🎤 Generate AI Voice", type="primary"):
+
+    if not script.strip():
+        st.warning("Please write your story first.")
+
+    elif len(script) > 5000:
+        st.warning("For now, please use up to 5000 characters.")
+
     else:
-        st.error("Please enter your story script.")
+        voice = voices[language][gender]
+
+        with st.spinner("Generating your AI voice..."):
+            try:
+                with tempfile.NamedTemporaryFile(
+                    suffix=".mp3",
+                    delete=False
+                ) as audio:
+                    audio_path = audio.name
+
+                subprocess.run(
+                    [
+                        "edge-tts",
+                        "--voice", voice,
+                        "--text", script,
+                        "--write-media", audio_path
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=180
+                )
+
+                with open(audio_path, "rb") as f:
+                    audio_bytes = f.read()
+
+                st.success("AI Voice Generated Successfully!")
+                st.audio(audio_bytes, format="audio/mp3")
+
+                st.download_button(
+                    "⬇️ Download MP3 Voice",
+                    data=audio_bytes,
+                    file_name="abzol_ai_voice.mp3",
+                    mime="audio/mpeg"
+                )
+
+            except Exception as e:
+                st.error("Voice generation failed. Please try again.")
+                st.caption(str(e)[:500])
+
+            finally:
+                if "audio_path" in locals():
+                    if os.path.exists(audio_path):
+                        os.remove(audio_path)
 
 st.divider()
+
+st.header("🎬 Video Project Settings")
+
+st.write("Animation:", style)
+st.write("Duration:", duration)
+st.write("Format:", ratio)
+
+st.info(
+    "AI Animation and automatic video editing "
+    "will be connected in the next development stage."
+)
+
 st.caption("© ABZOL AI STUDIO")
